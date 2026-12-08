@@ -1107,7 +1107,10 @@ class UserUtils:
 
     @staticmethod
     def get_service_provider_keys(email, appName,EndPointurl,decryptedValues, dataTracking):
+        #def get_service_provider_keys(email, appName,EndPointurl,decryptedValues, dataTracking, services=None):
         body = {"emailId" : email.lower(), "appName" : appName, "dataTracking": dataTracking}
+        #if services:
+            #body["services"] = services
         log.info("Get Service Provider Key Api Call URL"+str(EndPointurl))
         log.info("Get Service Provider Key Api Call Request"+str(body))
         result = requests.post(url=EndPointurl, json=body, headers=decryptedValues)
@@ -1127,7 +1130,7 @@ class UserUtils:
         return result.json()
 
     @staticmethod
-    def pushServiceProvider(generatedApiKeys,ulcaApiKey,userServiceProviderName, dataTracking):
+    def pushServiceProvider(generatedApiKeys,ulcaApiKey,userServiceProviderName, dataTracking, services=None):
         collections = db.get_db()[USR_MONGO_COLLECTION]
         
         # Check existence to prevent duplicates
@@ -1149,19 +1152,28 @@ class UserUtils:
         if existing_doc:
             log.info(f"ServiceProviderKey for {userServiceProviderName} already exists. Skipping push.")
             existing_active = True
+            existing_services = None
             for api_key_detail in existing_doc.get("apiKeyDetails", []):
                 if api_key_detail.get("ulcaApiKey") == ulcaApiKey:
                     for spk in api_key_detail.get("serviceProviderKeys", []):
                         if spk.get("serviceProviderName") == userServiceProviderName:
                             existing_active = spk.get("active", True)
+                            existing_services = spk.get("services")
                             break
                     break
-            servProvKe = {"serviceProviderKeys":[{"serviceProviderName":userServiceProviderName,"dataTracking": dataTracking,"inferenceApiKey":generatedApiKeys,"active": existing_active}]}
+            existingKey = {"serviceProviderName":userServiceProviderName,"dataTracking": dataTracking,"inferenceApiKey":generatedApiKeys,"active": existing_active}
+            if existing_services:
+                existingKey["services"] = existing_services
+            servProvKe = {"serviceProviderKeys":[existingKey]}
             return {"nModified": 0, "updatedExisting": True}, servProvKe
-    
 
-        updateDoc = collections.update({"apiKeyDetails.ulcaApiKey":ulcaApiKey},{"$push":{"apiKeyDetails.$.serviceProviderKeys":{"serviceProviderName":userServiceProviderName,"dataTracking":dataTracking,"inferenceApiKey":generatedApiKeys,"active": True}}})
-        servProvKe = {"serviceProviderKeys":[{"serviceProviderName":userServiceProviderName,"dataTracking": dataTracking,"inferenceApiKey":generatedApiKeys,"active": True}]}
+
+        newKey = {"serviceProviderName":userServiceProviderName,"dataTracking":dataTracking,"inferenceApiKey":generatedApiKeys,"active": True}
+        # "services" is stored only when provided, so records without it keep their existing shape
+        if services:
+            newKey["services"] = services
+        updateDoc = collections.update({"apiKeyDetails.ulcaApiKey":ulcaApiKey},{"$push":{"apiKeyDetails.$.serviceProviderKeys":newKey}})
+        servProvKe = {"serviceProviderKeys":[dict(newKey)]}
         return json.loads(json_util.dumps(updateDoc)), servProvKe
 
     @staticmethod
@@ -1299,7 +1311,7 @@ class UserUtils:
         return result.json(), result.status_code
     
     @staticmethod
-    def generateServiceProviderKey(userID, appName, udyatApiKey):
+    def generateServiceProviderKey(userID, appName, udyatApiKey, services=None):
         # Retrieve pipeline ID for service provider of MeitY
         dataTracking=True
         pipelineID = UserUtils.get_pipelineIdbyServiceProviderName(MEITY_SERVICE_PROVIDER_NAME)
@@ -1340,7 +1352,8 @@ class UserUtils:
                     else:
                         decryptedKeys = UserUtils.decryptAes(SECRET_KEY,masterList)
                         generatedSecretKeys = UserUtils.get_service_provider_keys(email, usr["appName"],serviceProviderKeyUrl,decryptedKeys, dataTracking)
-                        addServiceKeys, servProvAdded = UserUtils.pushServiceProvider(generatedSecretKeys, udyatApiKey,serviceProviderName, dataTracking)
+                        #generatedSecretKeys = UserUtils.get_service_provider_keys(email, usr["appName"],serviceProviderKeyUrl,decryptedKeys, dataTracking, services)
+                        addServiceKeys, servProvAdded = UserUtils.pushServiceProvider(generatedSecretKeys, udyatApiKey,serviceProviderName, dataTracking, services)
                         returnServiceProviderKey = {"serviceProviderKeys":servProvAdded["serviceProviderKeys"][0]}
                         if (addServiceKeys["nModified"] == 1) or (addServiceKeys.get("updatedExisting") == True):
                             returnServiceProviderKey["message"] = "Service Provider Key created or retrieved"

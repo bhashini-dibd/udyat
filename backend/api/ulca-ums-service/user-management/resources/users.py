@@ -11,6 +11,18 @@ from config import MAX_API_KEY, SECRET_KEY, PATCH_URL, ONBOARDING_AUTH_HEADER
 log         =   logging.getLogger('file')
 userRepo    =   UserManagementRepositories()
 
+
+def parse_optional_services(body):
+    """Read the optional "services" array (e.g. ["ASR","TTS"]) from a generate-key request.
+    Missing / null / empty means not provided -> (None, None), so the existing flow is unchanged.
+    Returns (services, error_response)."""
+    services = body.get("services")
+    if not services:
+        return None, None
+    if not isinstance(services, list) or not all(isinstance(s, str) for s in services):
+        return None, (post_error("400", "services should be an array of strings", None), 400)
+    return services, None
+
 class CreateUsers(Resource):
 
     def post(self):
@@ -275,10 +287,15 @@ class GenerateServiceProviderKeyWithoutLogin(Resource):
             return post_error("400", "Please provide udyatApiKey", None), 400
         if "appName" not in body.keys():
             return post_error("400", "Please provide appName", None), 400
-        
+
+        services, services_error = parse_optional_services(body)
+        if services_error:
+            return services_error
+        print(f"[Generate-v2] services: {services}")
+
         # Below 2 lines are for key generation within Authenticator Application
         if "udyatApiKey" in body.keys() and "userID" in body.keys() and "appName" in body.keys():
-            return UserUtils.generateServiceProviderKey(body["userID"],body["appName"],body["udyatApiKey"])
+            return UserUtils.generateServiceProviderKey(body["userID"],body["appName"],body["udyatApiKey"], services)
 
 
 class GenerateServiceProviderKey(Resource):
@@ -288,9 +305,14 @@ class GenerateServiceProviderKey(Resource):
         print(f"[Generate-v1] GenerateServiceProviderKey email/userID: {body.get('userID', 'N/A')}")
         print(f"[Generate-v1] appName: {body.get('appName', 'N/A')}, ulcaApiKey: {body.get('ulcaApiKey', 'N/A')}, udyatApiKey: {body.get('udyatApiKey', 'N/A')}")
 
+        services, services_error = parse_optional_services(body)
+        if services_error:
+            return services_error
+        print(f"[Generate-v1] services: {services}")
+
         # Below 2 lines are for key generation within Authenticator Application
         if "udyatApiKey" in body.keys() and "userID" in body.keys() and "appName" in body.keys():
-            return UserUtils.generateServiceProviderKey(body["userID"],body["appName"],body["udyatApiKey"])
+            return UserUtils.generateServiceProviderKey(body["userID"],body["appName"],body["udyatApiKey"], services)
             
         if "pipelineId" not in body.keys() and "serviceProviderName" not in body.keys():
             return post_error("400", "Please provide pipelineId or serviceProviderName", None), 400
@@ -367,8 +389,9 @@ class GenerateServiceProviderKey(Resource):
                     else:
                         decryptedKeys = UserUtils.decryptAes(SECRET_KEY,masterList)
                         log.info(f"decrepted keys for generate service provider keys {decryptedKeys}")
+                        #generatedSecretKeys = UserUtils.get_service_provider_keys(email, usr["appName"],serviceProviderKeyUrl,decryptedKeys, dataTracking, services)
                         generatedSecretKeys = UserUtils.get_service_provider_keys(email, usr["appName"],serviceProviderKeyUrl,decryptedKeys, dataTracking)
-                        addServiceKeys, servProvAdded = UserUtils.pushServiceProvider(generatedSecretKeys, body["ulcaApiKey"],serviceProviderName, dataTracking)
+                        addServiceKeys, servProvAdded = UserUtils.pushServiceProvider(generatedSecretKeys, body["ulcaApiKey"],serviceProviderName, dataTracking, services)
                         returnServiceProviderKey = {"serviceProviderKeys":servProvAdded["serviceProviderKeys"][0]}
                         if (addServiceKeys["nModified"] == 1) or (addServiceKeys.get("updatedExisting") == True):
                             returnServiceProviderKey["message"] = "Service Provider Key created or retrieved"
