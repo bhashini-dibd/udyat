@@ -12,16 +12,47 @@ log         =   logging.getLogger('file')
 userRepo    =   UserManagementRepositories()
 
 
-def parse_optional_services(body):
-    """Read the optional "services" array (e.g. ["ASR","TTS"]) from a generate-key request.
+# Values accepted in "allowedServices" of the generate service provider key APIs
+ALLOWED_SERVICES = [
+    "asr",
+    "ocr",
+    "tts",
+    "translation",
+    "transliteration",
+    "vad",
+    "denoiser",
+    "punctuation",
+    "kws",
+    "text-normalization",
+    "itn",
+    "txt-lang-detection",
+    "audio-lang-detection",
+    "ner",
+    "audio-gender-detection",
+    "speaker-enrollment",
+    "speaker-verification",
+    "speaker-diarization",
+    "language-diarization",
+    "img-lang-detection",
+    "lip-sync",
+    "tts-voice-cloning"
+]
+
+
+def parse_optional_allowed_services(body):
+    """Read the optional "allowedServices" array (e.g. ["asr","tts"]) from a generate-key request.
     Missing / null / empty means not provided -> (None, None), so the existing flow is unchanged.
-    Returns (services, error_response)."""
-    services = body.get("services")
-    if not services:
+    Every value must be one of ALLOWED_SERVICES, otherwise the key must not be created.
+    Returns (allowedServices, error_response)."""
+    allowedServices = body.get("allowedServices")
+    if not allowedServices:
         return None, None
-    if not isinstance(services, list) or not all(isinstance(s, str) for s in services):
-        return None, (post_error("400", "services should be an array of strings", None), 400)
-    return services, None
+    if not isinstance(allowedServices, list):
+        return None, (post_error("400", "allowedServices should be an array", None), 400)
+    invalidServices = [s for s in allowedServices if s not in ALLOWED_SERVICES]
+    if invalidServices:
+        return None, (post_error("400", f"Invalid value(s) in allowedServices: {invalidServices}. Allowed values are: {ALLOWED_SERVICES}", None), 400)
+    return allowedServices, None
 
 class CreateUsers(Resource):
 
@@ -288,14 +319,14 @@ class GenerateServiceProviderKeyWithoutLogin(Resource):
         if "appName" not in body.keys():
             return post_error("400", "Please provide appName", None), 400
 
-        services, services_error = parse_optional_services(body)
-        if services_error:
-            return services_error
-        print(f"[Generate-v2] services: {services}")
+        allowedServices, allowedServices_error = parse_optional_allowed_services(body)
+        if allowedServices_error:
+            return allowedServices_error
+        print(f"[Generate-v2] allowedServices: {allowedServices}")
 
         # Below 2 lines are for key generation within Authenticator Application
         if "udyatApiKey" in body.keys() and "userID" in body.keys() and "appName" in body.keys():
-            return UserUtils.generateServiceProviderKey(body["userID"],body["appName"],body["udyatApiKey"], services)
+            return UserUtils.generateServiceProviderKey(body["userID"],body["appName"],body["udyatApiKey"], allowedServices)
 
 
 class GenerateServiceProviderKey(Resource):
@@ -305,14 +336,14 @@ class GenerateServiceProviderKey(Resource):
         print(f"[Generate-v1] GenerateServiceProviderKey email/userID: {body.get('userID', 'N/A')}")
         print(f"[Generate-v1] appName: {body.get('appName', 'N/A')}, ulcaApiKey: {body.get('ulcaApiKey', 'N/A')}, udyatApiKey: {body.get('udyatApiKey', 'N/A')}")
 
-        services, services_error = parse_optional_services(body)
-        if services_error:
-            return services_error
-        print(f"[Generate-v1] services: {services}")
+        allowedServices, allowedServices_error = parse_optional_allowed_services(body)
+        if allowedServices_error:
+            return allowedServices_error
+        print(f"[Generate-v1] allowedServices: {allowedServices}")
 
         # Below 2 lines are for key generation within Authenticator Application
         if "udyatApiKey" in body.keys() and "userID" in body.keys() and "appName" in body.keys():
-            return UserUtils.generateServiceProviderKey(body["userID"],body["appName"],body["udyatApiKey"], services)
+            return UserUtils.generateServiceProviderKey(body["userID"],body["appName"],body["udyatApiKey"], allowedServices)
             
         if "pipelineId" not in body.keys() and "serviceProviderName" not in body.keys():
             return post_error("400", "Please provide pipelineId or serviceProviderName", None), 400
@@ -389,9 +420,9 @@ class GenerateServiceProviderKey(Resource):
                     else:
                         decryptedKeys = UserUtils.decryptAes(SECRET_KEY,masterList)
                         log.info(f"decrepted keys for generate service provider keys {decryptedKeys}")
-                        #generatedSecretKeys = UserUtils.get_service_provider_keys(email, usr["appName"],serviceProviderKeyUrl,decryptedKeys, dataTracking, services)
+                        #generatedSecretKeys = UserUtils.get_service_provider_keys(email, usr["appName"],serviceProviderKeyUrl,decryptedKeys, dataTracking, allowedServices)
                         generatedSecretKeys = UserUtils.get_service_provider_keys(email, usr["appName"],serviceProviderKeyUrl,decryptedKeys, dataTracking)
-                        addServiceKeys, servProvAdded = UserUtils.pushServiceProvider(generatedSecretKeys, body["ulcaApiKey"],serviceProviderName, dataTracking, services)
+                        addServiceKeys, servProvAdded = UserUtils.pushServiceProvider(generatedSecretKeys, body["ulcaApiKey"],serviceProviderName, dataTracking, allowedServices)
                         returnServiceProviderKey = {"serviceProviderKeys":servProvAdded["serviceProviderKeys"][0]}
                         if (addServiceKeys["nModified"] == 1) or (addServiceKeys.get("updatedExisting") == True):
                             returnServiceProviderKey["message"] = "Service Provider Key created or retrieved"
