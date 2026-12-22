@@ -420,8 +420,8 @@ class GenerateServiceProviderKey(Resource):
                     else:
                         decryptedKeys = UserUtils.decryptAes(SECRET_KEY,masterList)
                         log.info(f"decrepted keys for generate service provider keys {decryptedKeys}")
-                        #generatedSecretKeys = UserUtils.get_service_provider_keys(email, usr["appName"],serviceProviderKeyUrl,decryptedKeys, dataTracking, allowedServices)
-                        generatedSecretKeys = UserUtils.get_service_provider_keys(email, usr["appName"],serviceProviderKeyUrl,decryptedKeys, dataTracking)
+                        generatedSecretKeys = UserUtils.get_service_provider_keys(email, usr["appName"],serviceProviderKeyUrl,decryptedKeys, dataTracking, allowedServices)
+                        #generatedSecretKeys = UserUtils.get_service_provider_keys(email, usr["appName"],serviceProviderKeyUrl,decryptedKeys, dataTracking)
                         addServiceKeys, servProvAdded = UserUtils.pushServiceProvider(generatedSecretKeys, body["ulcaApiKey"],serviceProviderName, dataTracking, allowedServices)
                         returnServiceProviderKey = {"serviceProviderKeys":servProvAdded["serviceProviderKeys"][0]}
                         if (addServiceKeys["nModified"] == 1) or (addServiceKeys.get("updatedExisting") == True):

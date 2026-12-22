@@ -1113,13 +1113,14 @@ class UserUtils:
         decryptedValues = {
             "Authorization": "MmKgBG-3X280A8x5Khv3FAXIKwPHqgiGYj9TYTVz53qrHj0YB2xrwxXDfHvMDKnE",
         }
+        print("allowedServices ::"+allowedServices)
         body = {"emailId" : email.lower(), "appName" : appName, "dataTracking": dataTracking}
         if allowedServices:
             body["allowedServices"] = allowedServices
-        log.info("Get Service Provider Key Api Call URL"+str(EndPointurl))
-        log.info("Get Service Provider Key Api Call Request"+str(body))
+        print("Get Service Provider Key Api Call URL"+str(EndPointurl))
+        print("Get Service Provider Key Api Call Request"+str(body))
         result = requests.post(url=EndPointurl, json=body, headers=decryptedValues)
-        log.info("Get Service Provider Key Api Call Response"+str(result.json()))
+        print("Get Service Provider Key Api Call Response"+str(result.json()))
         #log.info(result.json())
         return result.json()
 
