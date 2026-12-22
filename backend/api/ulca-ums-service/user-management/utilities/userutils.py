@@ -1113,7 +1113,7 @@ class UserUtils:
         decryptedValues = {
             "Authorization": "MmKgBG-3X280A8x5Khv3FAXIKwPHqgiGYj9TYTVz53qrHj0YB2xrwxXDfHvMDKnE",
         }
-        print("allowedServices ::"+allowedServices)
+        print(f"allowedServices :: {allowedServices}")
         body = {"emailId" : email.lower(), "appName" : appName, "dataTracking": dataTracking}
         if allowedServices:
             body["allowedServices"] = allowedServices
