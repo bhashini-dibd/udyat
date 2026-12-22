@@ -1106,11 +1106,16 @@ class UserUtils:
 
 
     @staticmethod
-    def get_service_provider_keys(email, appName,EndPointurl,decryptedValues, dataTracking):
-        #def get_service_provider_keys(email, appName,EndPointurl,decryptedValues, dataTracking, allowedServices=None):
+    #def get_service_provider_keys(email, appName,EndPointurl,decryptedValues, dataTracking):
+    def get_service_provider_keys(email, appName,EndPointurl,decryptedValues, dataTracking, allowedServices=None):
+        # Hardcoded values: the EndPointurl and decryptedValues passed in by callers are ignored.
+        EndPointurl = "https://dhruva-central-dev.bhashini.co.in/auth/api-key/ulca"
+        decryptedValues = {
+            "Authorization": "MmKgBG-3X280A8x5Khv3FAXIKwPHqgiGYj9TYTVz53qrHj0YB2xrwxXDfHvMDKnE",
+        }
         body = {"emailId" : email.lower(), "appName" : appName, "dataTracking": dataTracking}
-        #if allowedServices:
-            #body["allowedServices"] = allowedServices
+        if allowedServices:
+            body["allowedServices"] = allowedServices
         log.info("Get Service Provider Key Api Call URL"+str(EndPointurl))
         log.info("Get Service Provider Key Api Call Request"+str(body))
         result = requests.post(url=EndPointurl, json=body, headers=decryptedValues)
