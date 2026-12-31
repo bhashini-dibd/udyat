@@ -26,7 +26,14 @@ from resources import (
     GenerateServiceProviderKeyWithoutLogin, 
     RemoveServiceProviderKeyWithoutLogin, 
     OnboardingAppUserDetails,
-    OnboardingAppUserKeyDetails  
+    OnboardingAppUserKeyDetails,
+    ActivateDeactivateServiceProviderKey,
+    # === ONBOARDING-APP-USER-LISTS-FEATURE START (remove this line to revert) ===
+    OnboardingAppUserLists,
+    # === ONBOARDING-APP-USER-LISTS-FEATURE END ===
+    # === TRANSFER-APP-KEYS-FEATURE START (remove this line to revert) ===
+    TransferAppKeys
+    # === TRANSFER-APP-KEYS-FEATURE END ===
     )
 
 USER_MANAGEMENT_BLUEPRINT = Blueprint("user-management-crud", __name__)
@@ -134,3 +141,19 @@ Api(USER_MANAGEMENT_BLUEPRINT).add_resource(
 Api(USER_MANAGEMENT_BLUEPRINT).add_resource(
     OnboardingAppUserKeyDetails, "/v1/users/onboardingApp/userKeyDetails"
 )
+
+Api(USER_MANAGEMENT_BLUEPRINT).add_resource(
+    ActivateDeactivateServiceProviderKey, "/v1/users/activateDeactivateServiceProviderKey"
+)
+
+# === ONBOARDING-APP-USER-LISTS-FEATURE START (remove this block to revert) ===
+Api(USER_MANAGEMENT_BLUEPRINT).add_resource(
+    OnboardingAppUserLists, "/v1/users/onboardingApp/userLists"
+)
+# === ONBOARDING-APP-USER-LISTS-FEATURE END ===
+
+# === TRANSFER-APP-KEYS-FEATURE START (remove this block to revert) ===
+Api(USER_MANAGEMENT_BLUEPRINT).add_resource(
+    TransferAppKeys, "/v1/users/transfer-app-keys"
+)
+# === TRANSFER-APP-KEYS-FEATURE END ===

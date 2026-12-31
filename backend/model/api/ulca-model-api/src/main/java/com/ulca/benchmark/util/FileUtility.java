@@ -8,9 +8,11 @@ import java.net.URL;
 import java.nio.channels.Channels;
 import java.nio.channels.ReadableByteChannel;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
+import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
@@ -34,6 +36,16 @@ public class FileUtility {
 		String startTime = new Date().toString();
 
 		try (ZipFile zipFile = new ZipFile(zipFilePath)) {
+			// Zip Slip guard: reject the whole archive before extracting anything
+			// if any entry would resolve outside the target directory.
+			for (ZipEntry entry : Collections.list(zipFile.entries())) {
+				try {
+					resolveSafely(targetDirPath, entry.getName());
+				} catch (InvalidPathException ex) {
+					// Name not representable on this file system: it cannot be written,
+					// so it is logged and skipped during extraction below.
+				}
+			}
 			zipFile.stream().parallel() // enable multi-threading
 					.forEach(e -> {
 						try {
@@ -57,10 +69,26 @@ public class FileUtility {
 		return fileMap;
 	}
 
+	/**
+	 * Resolves a zip entry name against targetDir and rejects it if the result
+	 * would fall outside targetDir (Zip Slip: "../" or absolute entry names).
+	 */
+	private static Path resolveSafely(Path targetDir, String entryName) throws IOException {
+		Path target = targetDir.resolve(Paths.get(entryName));
+		Path base = targetDir.toAbsolutePath().normalize();
+		Path resolved = target.toAbsolutePath().normalize();
+		// "./" style directory entries resolve to targetDir itself and are harmless.
+		boolean isDirectory = entryName.endsWith("/");
+		if (!resolved.startsWith(base) || (resolved.equals(base) && !isDirectory)) {
+			throw new IOException("Zip entry is outside the target directory: " + entryName);
+		}
+		return target;
+	}
+
 	private void unzipEntry(ZipFile zipFile, ZipEntry entry, Path targetDir, Map<String, String> fileMap)
 			throws IOException {
 		try {
-			Path targetPath = targetDir.resolve(Paths.get(entry.getName()));
+			Path targetPath = resolveSafely(targetDir, entry.getName());
 			if (entry.isDirectory()) {
 				String directoryPath = targetPath.toString();
 				File fileDirect = new File(directoryPath);
